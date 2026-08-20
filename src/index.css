@@ -1,0 +1,374 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Space Grotesk", sans-serif;
+  --font-mono: "JetBrains Mono", monospace;
+  
+  --color-port-blue-50: #f0f7ff;
+  --color-port-blue-100: #e0effe;
+  --color-port-blue-500: #0284c7;
+  --color-port-blue-600: #0369a1;
+  --color-port-blue-700: #075985;
+  --color-port-blue-800: #0c4a6e;
+  --color-port-blue-900: #0f172a;
+  
+  --color-port-orange-50: #fff7ed;
+  --color-port-orange-100: #ffedd5;
+  --color-port-orange-500: #f97316;
+  --color-port-orange-600: #ea580c;
+  --color-port-orange-700: #c2410c;
+}
+
+@layer utilities {
+  .glass {
+    background: rgba(255, 255, 255, 0.7);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.25);
+  }
+  
+  .dark-glass {
+    background: rgba(15, 23, 42, 0.85);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  
+  .orange-glow {
+    box-shadow: 0 0 20px rgba(249, 115, 22, 0.15);
+  }
+  
+  .blue-glow {
+    box-shadow: 0 0 20px rgba(2, 132, 199, 0.15);
+  }
+}
+
+/* Custom styles for printing receipts and violation reports */
+@media print {
+  body {
+    background: white !important;
+    color: black !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+  .print-card {
+    border: 1px solid #ddd !important;
+    box-shadow: none !important;
+    background: transparent !important;
+  }
+}
+
+/* Base style resets */
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  margin: 0;
+}
+
+#root {
+  max-width: none;
+}
+
+body {
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow: hidden;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+img,
+video,
+canvas,
+svg {
+  max-width: 100%;
+}
+
+input,
+select,
+textarea,
+button {
+  min-width: 0;
+}
+
+/* Only the menu list moves; sidebar identity and account areas stay visible. */
+.sidebar-nav-scroll {
+  scrollbar-gutter: stable;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* A restrained animated neon trace around the sidebar frame. */
+.sidebar-neon-frame::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  padding: 2px;
+  pointer-events: none;
+  background: conic-gradient(
+    from var(--sidebar-neon-angle),
+    transparent 0deg 245deg,
+    #22d3ee 270deg,
+    #3b82f6 294deg,
+    #ef4444 318deg,
+    #fb923c 340deg,
+    transparent 360deg
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  filter: drop-shadow(0 0 4px rgba(34, 211, 238, 0.7));
+  animation: sidebar-neon-orbit 5s linear infinite;
+}
+
+@property --sidebar-neon-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes sidebar-neon-orbit {
+  to {
+    --sidebar-neon-angle: 360deg;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-neon-frame::before {
+    animation: none;
+  }
+}
+
+/* Two-tone workspace palette inspired by the supplied dashboard reference.
+   This is deliberately scoped so the sidebar keeps its existing appearance. */
+.workspace-theme {
+  --workspace-light: #f7f7fb;
+  --workspace-dark: #191b21;
+  --workspace-purple: #6670e8;
+  --workspace-coral: #f05f73;
+  --workspace-mint: #2dd4ad;
+  background: var(--workspace-light);
+}
+
+.workspace-canvas {
+  width: 100%;
+  max-width: none;
+  background:
+    radial-gradient(circle at 78% 8%, rgba(102, 112, 232, 0.12), transparent 24rem),
+    linear-gradient(118deg, var(--workspace-light) 0%, var(--workspace-light) 78%, #edeef7 78%, #edeef7 100%);
+}
+
+.workspace-canvas > * {
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+}
+
+/* Keep wide content inside the current device instead of stretching the app. */
+.workspace-canvas table {
+  max-width: 100%;
+}
+
+.workspace-canvas [class*="overflow-x-auto"] {
+  max-width: 100%;
+  -webkit-overflow-scrolling: touch;
+}
+
+.workspace-theme .bg-port-orange-500,
+.workspace-theme .bg-orange-600 {
+  background-color: var(--workspace-coral) !important;
+}
+
+.workspace-theme .hover\:bg-port-orange-600:hover,
+.workspace-theme .hover\:bg-orange-700:hover {
+  background-color: #dc4e64 !important;
+}
+
+.workspace-theme .text-port-orange-500,
+.workspace-theme .text-port-orange-600,
+.workspace-theme .text-orange-600 {
+  color: var(--workspace-coral) !important;
+}
+
+.workspace-theme .bg-port-blue-600,
+.workspace-theme .bg-blue-600 {
+  background-color: var(--workspace-purple) !important;
+}
+
+.workspace-theme .hover\:bg-port-blue-700:hover,
+.workspace-theme .hover\:bg-blue-700:hover {
+  background-color: #555fd4 !important;
+}
+
+.workspace-theme .text-port-blue-500,
+.workspace-theme .text-port-blue-600,
+.workspace-theme .text-blue-600 {
+  color: var(--workspace-purple) !important;
+}
+
+.workspace-theme .bg-green-400,
+.workspace-theme .bg-emerald-600 {
+  background-color: var(--workspace-mint) !important;
+}
+
+.workspace-theme .rounded-2xl,
+.workspace-theme .rounded-xl {
+  --tw-shadow-color: rgba(31, 35, 48, 0.08);
+}
+
+/* Global dark appearance selected from Settings. */
+.theme-dark .workspace-theme {
+  --workspace-light: #0b1120;
+  --workspace-dark: #050914;
+  color: #dbeafe;
+  background: #0b1120 !important;
+}
+
+.theme-dark .workspace-canvas {
+  background:
+    radial-gradient(circle at 78% 8%, rgba(99, 102, 241, 0.18), transparent 26rem),
+    linear-gradient(118deg, #0b1120 0%, #0b1120 76%, #111827 76%, #111827 100%);
+}
+
+.theme-dark .workspace-theme .bg-white {
+  background-color: #111827 !important;
+}
+
+.theme-dark .workspace-theme .bg-gray-50,
+.theme-dark .workspace-theme .bg-slate-50,
+.theme-dark .workspace-theme .bg-gray-100,
+.theme-dark .workspace-theme .bg-slate-100 {
+  background-color: #182235 !important;
+}
+
+.theme-dark .workspace-theme .text-gray-900,
+.theme-dark .workspace-theme .text-slate-900,
+.theme-dark .workspace-theme .text-gray-800,
+.theme-dark .workspace-theme .text-slate-800,
+.theme-dark .workspace-theme .text-gray-700,
+.theme-dark .workspace-theme .text-slate-700 {
+  color: #e5edf9 !important;
+}
+
+.theme-dark .workspace-theme .text-gray-600,
+.theme-dark .workspace-theme .text-slate-600,
+.theme-dark .workspace-theme .text-gray-500,
+.theme-dark .workspace-theme .text-slate-500 {
+  color: #a8b6ca !important;
+}
+
+.theme-dark .workspace-theme .text-gray-400,
+.theme-dark .workspace-theme .text-slate-400 {
+  color: #8291a8 !important;
+}
+
+.theme-dark .workspace-theme .border-gray-100,
+.theme-dark .workspace-theme .border-gray-200,
+.theme-dark .workspace-theme .border-slate-100,
+.theme-dark .workspace-theme .border-slate-200 {
+  border-color: #273449 !important;
+}
+
+.theme-dark .workspace-theme input,
+.theme-dark .workspace-theme select,
+.theme-dark .workspace-theme textarea {
+  color: #e5edf9;
+  background-color: #0f172a !important;
+  border-color: #334155 !important;
+}
+
+.theme-dark .workspace-theme input::placeholder,
+.theme-dark .workspace-theme textarea::placeholder {
+  color: #64748b;
+}
+
+.theme-dark .dashboard-split-theme {
+  background: #0b1120;
+}
+
+.theme-dark .dashboard-split-theme::before {
+  background: #050914;
+}
+
+.theme-dark .dashboard-split-theme > div:not(:first-child) .bg-white {
+  background-color: rgba(17, 24, 39, 0.96) !important;
+}
+
+@media (max-width: 767px) {
+  .workspace-canvas {
+    background: linear-gradient(180deg, var(--workspace-light) 0%, #eff0f8 100%);
+  }
+}
+
+/* Dashboard-only half-light / half-dark diagonal canvas. */
+.dashboard-split-theme {
+  background: #ffffff;
+  box-shadow: 0 22px 60px rgba(15, 23, 42, 0.10);
+}
+
+.dashboard-split-theme::before {
+  content: "";
+  position: absolute;
+  z-index: -2;
+  inset: 0;
+  background: #191b21;
+  clip-path: polygon(61% 0, 100% 0, 100% 100%, 34% 100%);
+}
+
+.dashboard-split-theme::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 86% 10%, rgba(102, 112, 232, 0.18), transparent 22rem),
+    radial-gradient(circle at 72% 36%, rgba(45, 212, 173, 0.08), transparent 18rem);
+  clip-path: polygon(61% 0, 100% 0, 100% 100%, 34% 100%);
+}
+
+/* Cards retain full readability while allowing both halves to remain visible. */
+.dashboard-split-theme > div:not(:first-child) .bg-white {
+  background-color: rgba(255, 255, 255, 0.96) !important;
+  backdrop-filter: blur(12px);
+}
+
+@media (max-width: 767px) {
+  .dashboard-split-theme::before,
+  .dashboard-split-theme::after {
+    clip-path: polygon(100% 42%, 100% 100%, 0 100%, 0 76%);
+  }
+}
+
+/* Custom scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(156, 163, 175, 0.3);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(156, 163, 175, 0.5);
+}

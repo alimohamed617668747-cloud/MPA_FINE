@@ -1,0 +1,6 @@
+{
+  "name": "Port Fine and Violation Management System",
+  "description": "A comprehensive HSE violation, warning, speed detection, fine, payment, and appeal tracking dashboard designed for large port operations.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
