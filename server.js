@@ -5,9 +5,7 @@ import path from 'node:path';
 import dns from 'node:dns';
 import crypto from 'node:crypto';
 import nodemailer from 'nodemailer';
-import { fileURLToPath } from 'node:url';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 const port = Number(process.env.PORT || 3000);
 const isProduction = process.env.NODE_ENV === 'production';
@@ -69,6 +67,17 @@ const hashToken = value => crypto.createHash('sha256').update(value).digest('hex
 const hashPassword = (password, salt) => crypto.scryptSync(password, salt, 64).toString('hex');
 const permissionKeys = ['canEdit', 'manageViolations', 'manageWarnings', 'manageFines', 'managePayments', 'manageEvidence', 'viewReports', 'manageSettings', 'manageUsers'];
 const administratorPermissions = Object.fromEntries(permissionKeys.map(key => [key, true]));
+const officerPermissions = {
+  canEdit: true,
+  manageViolations: true,
+  manageWarnings: true,
+  manageFines: false,
+  managePayments: false,
+  manageEvidence: true,
+  viewReports: true,
+  manageSettings: false,
+  manageUsers: false,
+};
 const safeUser = user => ({
   id: String(user._id), username: user.username, email: user.email || '', displayName: user.displayName,
   role: user.role, isActive: user.isActive !== false,
@@ -136,9 +145,9 @@ app.post('/api/auth/signup', async (req, res, next) => {
     const duplicate = await AppUser.findOne({ $or: [{ username }, ...(email ? [{ email }] : [])] }).lean();
     if (duplicate) return res.status(409).json({ error: duplicate.username === username ? 'Username already exists.' : 'Gmail already has an account.' });
     const role = await AppUser.exists({}) ? 'HSE_OFFICER' : 'ADMINISTRATOR';
-    const isActive = role === 'ADMINISTRATOR';
+    const isActive = true;
     const passwordSalt = crypto.randomBytes(16).toString('hex');
-    const permissions = role === 'ADMINISTRATOR' ? administratorPermissions : { viewReports: true };
+    const permissions = role === 'ADMINISTRATOR' ? administratorPermissions : officerPermissions;
     const user = await AppUser.create({ username, email: email || undefined, displayName, role, isActive, permissions, passwordSalt, passwordHash: hashPassword(password, passwordSalt) });
     const notification = {
       key: `notifications:USER-${user._id}`, recordType: 'notifications', recordId: `USER-${user._id}`,
@@ -147,9 +156,6 @@ app.post('/api/auth/signup', async (req, res, next) => {
       type: 'info', timestamp: new Date().toISOString(), read: false,
     };
     await AppState.updateOne({ key: notification.key }, { $set: notification }, { upsert: true, ...writeOptions });
-    if (!isActive) {
-      return res.status(201).json({ pending: true, message: 'Registration received. A Port Administrator must approve your account before you can log in.', user: safeUser(user) });
-    }
     const token = await createSession(user);
     res.status(201).json({ pending: false, token, user: safeUser(user) });
   } catch (error) {
@@ -343,31 +349,52 @@ app.use((error, _req, res, _next) => {
   res.status(500).json({ error: 'Database operation failed.' });
 });
 
-async function start() {
+let databaseConnectionPromise;
+
+export async function connectDatabase() {
+  if (mongoose.connection.readyState === 1) return mongoose.connection;
+  if (databaseConnectionPromise) return databaseConnectionPromise;
+
   // Some Windows/router DNS resolvers reject MongoDB Atlas SRV lookups.
   // Stable public resolvers avoid the misleading querySrv ECONNREFUSED error.
-  dns.setServers((process.env.DNS_SERVERS || '8.8.8.8,1.1.1.1').split(',').map(value => value.trim()).filter(Boolean));
+  if (process.env.NETLIFY !== 'true') {
+    dns.setServers((process.env.DNS_SERVERS || '8.8.8.8,1.1.1.1').split(',').map(value => value.trim()).filter(Boolean));
+  }
   const databaseName = process.env.MONGODB_DB_NAME?.trim() || 'FINE_MPA';
   const mongoUri = normalizeMongoUri(process.env.MONGODB_URI, databaseName);
   if (!mongoUri) throw new Error('MONGODB_URI is missing. Add your Atlas Drivers connection string to .env.');
-  await mongoose.connect(mongoUri, {
+  databaseConnectionPromise = mongoose.connect(mongoUri, {
     dbName: databaseName,
     retryWrites: true,
     w: 'majority',
     serverSelectionTimeoutMS: 10000,
   });
+  try {
+    await databaseConnectionPromise;
 
-  // This is the designated system owner account and must always retain full access.
-  await AppUser.updateOne(
-    { $or: [{ email: 'zakiaweys04@gmail.com' }, { username: 'zakiaweys04@gmail.com' }, { username: 'zakiaweys04' }] },
-    { $set: { role: 'ADMINISTRATOR', isActive: true, permissions: administratorPermissions } },
-  );
+    // This is the designated system owner account and must always retain full access.
+    await AppUser.updateOne(
+      { $or: [{ email: 'zakiaweys04@gmail.com' }, { username: 'zakiaweys04@gmail.com' }, { username: 'zakiaweys04' }] },
+      { $set: { role: 'ADMINISTRATOR', isActive: true, permissions: administratorPermissions } },
+    );
+    return mongoose.connection;
+  } catch (error) {
+    databaseConnectionPromise = undefined;
+    throw error;
+  }
+}
+
+async function start() {
+  await connectDatabase();
 
   if (isProduction) {
-    app.use(express.static(path.join(__dirname, 'dist')));
-    app.get('*', (_req, res) => res.sendFile(path.join(__dirname, 'dist', 'index.html')));
+    const distDirectory = path.resolve(process.cwd(), 'dist');
+    app.use(express.static(distDirectory));
+    app.get('*', (_req, res) => res.sendFile(path.join(distDirectory, 'index.html')));
   } else {
-    const { createServer } = await import('vite');
+    // Keep Vite out of the Netlify Function production bundle.
+    const vitePackage = 'vite';
+    const { createServer } = await import(vitePackage);
     const vite = await createServer({ server: { middlewareMode: true }, appType: 'spa' });
     app.use(vite.middlewares);
   }
@@ -375,7 +402,14 @@ async function start() {
   app.listen(port, () => console.log(`Port system running at http://localhost:${port}`));
 }
 
-start().catch(error => {
-  console.error(error.message);
-  process.exit(1);
-});
+// Netlify bundles this module and does not preserve import.meta.url. The CLI entry
+// filename remains server.js when this file is run directly.
+const isDirectRun = path.basename(process.argv[1] || '') === 'server.js';
+if (isDirectRun) {
+  start().catch(error => {
+    console.error(error.message);
+    process.exit(1);
+  });
+}
+
+export { app };

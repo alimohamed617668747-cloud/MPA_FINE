@@ -15,7 +15,6 @@ import {
   X, 
   Bell, 
   FolderOpen, 
-  LogOut, 
   Sparkles,
   Info,
   CheckCircle,
@@ -27,7 +26,6 @@ import {
   FileSpreadsheet,
   Languages
 } from 'lucide-react';
-
 // Types and mock data
 import { 
   UserRole, 
@@ -72,9 +70,9 @@ import ReportsView from './components/ReportsView';
 import SettingsView from './components/SettingsView';
 import AuditLogView from './components/AuditLogView';
 import UsersPermissionsView from './components/UsersPermissionsView';
-import AuthView from './components/AuthView';
 import { AppLanguage, watchTranslations } from './translations';
-import { AuthUser, getCurrentAccount, getPendingUserCount, loadState, logoutAccount, saveState } from './api';
+import AuthView from './components/AuthView';
+import { AuthUser, getAuthToken, getCurrentAccount, getPendingUserCount, loadState, logoutAccount, saveState } from './api';
 
 const readCachedValue = <T,>(key: string, fallback: T): T => {
   try {
@@ -88,8 +86,8 @@ const readCachedValue = <T,>(key: string, fallback: T): T => {
 
 export default function App() {
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
-  const [authChecking, setAuthChecking] = useState(true);
-  const [databaseReady, setDatabaseReady] = useState(false);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [databaseReady, setDatabaseReady] = useState(true);
   // Sidebar states
   const [activeTab, setActiveTab] = useState<string>('Dashboard');
   const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(true);
@@ -103,15 +101,33 @@ export default function App() {
 
   // Role based access states
   const [currentUserRole, setCurrentUserRole] = useState<UserRole>('ADMINISTRATOR');
-  const [currentUserName, setCurrentUserName] = useState<string>('zakiaweys04@gmail.com');
+  const [currentUserName, setCurrentUserName] = useState<string>('');
   const [pendingUserCount, setPendingUserCount] = useState(0);
 
   useEffect(() => {
-    if (!localStorage.getItem('port_auth_token')) { setAuthChecking(false); return; }
-    getCurrentAccount().then(({ user }) => {
-      setAuthUser(user); setCurrentUserName(user.displayName || user.username); setCurrentUserRole(user.role);
-    }).catch(() => localStorage.removeItem('port_auth_token')).finally(() => setAuthChecking(false));
+    if (!getAuthToken()) { setAuthLoading(false); return; }
+    getCurrentAccount()
+      .then(({ user }) => {
+        setAuthUser(user);
+        setCurrentUserRole(user.role);
+        setCurrentUserName(user.displayName || user.username);
+      })
+      .catch(() => localStorage.removeItem('port_auth_token'))
+      .finally(() => setAuthLoading(false));
   }, []);
+
+  const handleAuthenticated = (token: string, user: AuthUser) => {
+    localStorage.setItem('port_auth_token', token);
+    setAuthUser(user);
+    setCurrentUserRole(user.role);
+    setCurrentUserName(user.displayName || user.username);
+  };
+
+  const handleLogout = async () => {
+    await logoutAccount().catch(() => undefined);
+    setAuthUser(null);
+    setPendingUserCount(0);
+  };
 
   useEffect(() => {
     if (!authUser || authUser.role !== 'ADMINISTRATOR') { setPendingUserCount(0); return; }
@@ -754,16 +770,8 @@ export default function App() {
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
-  if (authChecking) return <div className="min-h-screen bg-slate-950 flex items-center justify-center text-white text-sm font-bold">Loading secure session...</div>;
-  if (!authUser) return <AuthView onAuthenticated={(token, user) => {
-    localStorage.setItem('port_auth_token', token);
-    setAuthUser(user); setCurrentUserName(user.displayName || user.username); setCurrentUserRole(user.role);
-  }} />;
-
-  const handleLogout = async () => {
-    await logoutAccount().catch(() => undefined);
-    setAuthUser(null); setDatabaseReady(false);
-  };
+  if (authLoading) return <div className="min-h-screen bg-slate-950" />;
+  if (!authUser) return <AuthView onAuthenticated={handleAuthenticated} />;
 
   return (
     <div className={`${theme === 'dark' ? 'theme-dark' : 'theme-light'} h-screen h-dvh bg-slate-900 flex text-slate-100 font-sans selection:bg-port-orange-500 selection:text-white antialiased overflow-hidden`}>
@@ -882,7 +890,6 @@ export default function App() {
               <p className="text-xs font-bold text-white truncate capitalize">{currentUserRole.replace('_', ' ').toLowerCase()}</p>
               <p className="text-[10px] text-cyan-100/65 truncate">{currentUserName}</p>
             </div>
-            <button onClick={handleLogout} title="Logout" className="ml-auto rounded-lg p-2 text-cyan-100/70 hover:bg-white/10 hover:text-white"><LogOut className="h-4 w-4" /></button>
           </div>
         </div>
       </div>
@@ -980,6 +987,9 @@ export default function App() {
               <div className="w-8 h-8 rounded-full bg-slate-800 text-white font-extrabold flex items-center justify-center text-xs shadow-inner uppercase">
                 {currentUserName.charAt(0)}
               </div>
+              <button onClick={handleLogout} className="text-[10px] font-black uppercase tracking-wider text-slate-500 hover:text-red-600" title="Log out">
+                Logout
+              </button>
             </div>
 
           </div>
